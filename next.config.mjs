@@ -1,25 +1,16 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+    reactStrictMode: true,
+    images: {
+        unoptimized: true,
+    },
     async redirects() {
         return [
-            {
-                source: "/card",
-                destination: "/card/card-search",
-                permanent: true,
-            },
+            { source: "/card", destination: "/card/search", permanent: true },
+            { source: "/set", destination: "/set/search", permanent: true },
+            { source: "/deck", destination: "/deck/list", permanent: true },
+            { source: "/collection", destination: "/collection/list", permanent: true },
         ];
-    },
-    images: {
-        remotePatterns: [
-            {
-                protocol: "http",
-                hostname: "localhost",
-            },
-            {
-                protocol: "https",
-                hostname: process.env["NEXT_PUBLIC_API_HOSTNAME"],
-            },
-        ],
     },
 };
 
