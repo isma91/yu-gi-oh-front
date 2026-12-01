@@ -1,0 +1,23 @@
+html,
+body,
+#__next {
+    min-height: 100vh;
+}
+
+.card-picture {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 4px;
+}
+
+.card-picture-zoom {
+    transition: transform 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
+}
+
+@media (min-width: 900px) {
+    .card-picture-zoom:hover {
+        transform: scale(1.05);
+        box-shadow: 0 0 15px rgba(0, 0, 0, 0.5);
+    }
+}
