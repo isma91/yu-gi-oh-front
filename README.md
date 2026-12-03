@@ -1,25 +1,46 @@
 # Yu-Gi-Oh Front
 
-**Yu-Gi-Oh Front** is a complete solution frontend for the [Yu-Gi-Oh API package](https://git.ismaydogmus.fr/isma91/yu-gi-oh-api).
+**Yu-Gi-Oh Front** is the frontend of the [Yu-Gi-Oh API](https://git.ismaydogmus.fr/isma91/yu-gi-oh-api) (v2).
+
+Next.js 14 with the Pages Router (deliberate choice, no App Router), MUI 5, axios.
 
 ## Run the project
 
-### Create .env file
+### Create the .env file
 
-You can take example with the `.env.example` file to create your own.
+Copy `.env.example` to `.env` (or `.env.local` in development):
 
-### Create .admin-name.ts file
+- `NEXT_PUBLIC_API_BASE_URL`: url of the API, without trailing slash.
+- `NEXT_PUBLIC_LOCALSTORAGE_KEY`: prefix of the localStorage keys (session and card language).
+- `NEXT_PUBLIC_ADMIN_ROLE_NAME`: same value as `ROLE_ADMIN` in the `.env` of `yu-gi-oh-api`, it shows the admin menu.
+  The API checks the role on every request, this value only hides pages a user cannot use.
 
-You can take example with the `.admin-name-example.ts` file to create your own, must be the same as the `ROLE_ADMIN` env variable in your `yu-gi-oh-api` project.
+The `NEXT_PUBLIC_*` values are read at build time: rebuild after changing them.
 
 ### Install dependencies
 
-Just run `npm install --legacy-peer-deps` in the root of the project.
+`npm install`
 
-### Install pm2 in your server
+### Development
 
-`npm install pm2 -g` to have the pm2 command available
+`npm run dev`, `npm run lint`, `npm run typecheck`.
 
-### Build and Run the project
+### Build and run in production
 
-`npm run prod`
+`npm install pm2 -g` once, then `npm run prod` (port 3003, see `pm2.config.js`).
+
+## Authentication
+
+Login returns a JWT valid 15 minutes and a refresh token valid 7 days, usable once. Both are kept in the localStorage.
+When a request gets a 401, the front calls `POST /user/refresh-login` once (shared by the requests failing at the same time),
+stores the new tokens and replays the request. If the refresh fails, the session is removed and the user goes back to the login page.
+
+## Structure
+
+- `api/`: axios client (`client.ts`, form-data with nested arrays, refresh) and one object per domain (`index.ts`).
+- `types/`: types of the API responses.
+- `lib/`: providers (theme, snackbar, auth, card language), session storage, hooks, helpers.
+- `components/`: layout, card search, deck and collection editors, shared components.
+- `pages/`: one file per route.
+
+Cards are displayed in english or french (menu switch), the interface is in english.

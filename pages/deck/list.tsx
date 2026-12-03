@@ -1,42 +1,25 @@
-"use client";
-import { useState } from "react";
-import DashboardHome from "@components/dashboard/Home";
-import { DeckGetAllFromCurrentUserType } from "@app/types/entity/Deck";
-import { Grid } from "@mui/material";
-import DeckSearchCurrentUserForm from "@form/deck/search-current-user";
-import SearchLimitSelect from "@components/search/LimitSelect";
-import SearchDeckDisplay from "@components/search/DeckDisplay";
+import Link from "next/link";
+import { Button } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
+import { DeckApi } from "@/api";
+import { Routes } from "@/lib/routes";
+import PageTitle from "@/components/common/PageTitle";
+import ItemList from "@/components/common/ItemList";
+
+const searchDecks = (body: Record<string, string>) => DeckApi.list(body).then(({ decks, ...page }) => ({ ...page, items: decks }));
 
 export default function DeckListPage() {
-    const [offset, setOffset] = useState<number>(0);
-    const [limit, setLimit] = useState<number>(15);
-    const [deckAllResultCount, setDeckAllResultCount] = useState<number>(0);
-    const [deckResult, setDeckResult] = useState<DeckGetAllFromCurrentUserType[]>([]);
-    const [loadingForm, setLoadingForm] = useState(false);
-    const limitArray: number[] = [15, 30, 45, 60];
-
     return (
-        <DashboardHome active={3} activeChild={0} title="Deck List Page">
-            <Grid container spacing={2}>
-                <Grid item xs={12}>
-                    <DeckSearchCurrentUserForm
-                        offsetState={[offset, setOffset]}
-                        loadingFormState={[loadingForm, setLoadingForm]}
-                        setDeckAllResultCount={setDeckAllResultCount}
-                        setDeckResult={setDeckResult}
-                        limit={limit}
-                        searchLimit={<SearchLimitSelect name="limit" valueArray={limitArray} limitState={[limit, setLimit]} />}
-                    />
-                </Grid>
-                <Grid item xs={12}>
-                    <SearchDeckDisplay
-                        deckResult={deckResult}
-                        deckAllResultCount={deckAllResultCount}
-                        limit={limit}
-                        offsetState={[offset, setOffset]}
-                    />
-                </Grid>
-            </Grid>
-        </DashboardHome>
+        <>
+            <PageTitle
+                title="My decks"
+                actions={
+                    <Button component={Link} href={Routes.deckCreate} variant="contained" startIcon={<AddIcon />}>
+                        New deck
+                    </Button>
+                }
+            />
+            <ItemList entity="deck" search={searchDecks} href={Routes.deck} />
+        </>
     );
 }
