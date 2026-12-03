@@ -123,3 +123,27 @@ export function compareCards(a: CardSearch, b: CardSearch, language: Language): 
     }
     return cardName(a, language).localeCompare(cardName(b, language));
 }
+
+/**
+ * Description cut at limit characters, the monster text of a pendulum card
+ */
+export function cardDescription(card: CardSearch, language: Language, limit: number): string {
+    const text = translation(card, language)?.description ?? "";
+    return text.length > limit ? `${text.slice(0, limit).trimEnd()}...` : text;
+}
+
+/**
+ * Every short info of a card, one line each (attribute, type, level, scale, stats, archetypes)
+ */
+export function cardInfoLines(card: CardSearch, language: Language): string[] {
+    const lines = [
+        card.attribute !== null ? `Attribute: ${refName(card.attribute, language)}` : null,
+        card.type !== null ? `Type: ${refName(card.type, language)}` : null,
+        cardStars(card),
+        card.pendulumScale !== null ? `Scale ${card.pendulumScale}` : null,
+        card.linkArrows.length > 0 ? `Arrows: ${card.linkArrows.map((arrow) => refName(arrow, language)).join(", ")}` : null,
+        cardStats(card),
+        card.archetypes.length > 0 ? `Archetype: ${card.archetypes.map((archetype) => archetype.name).join(", ")}` : null,
+    ];
+    return lines.filter((line): line is string => line !== null);
+}

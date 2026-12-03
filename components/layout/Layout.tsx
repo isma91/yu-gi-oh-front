@@ -89,11 +89,23 @@ function MenuContent({ onNavigate }: { onNavigate: () => void }) {
                         size="small"
                         exclusive
                         fullWidth
+                        color="primary"
                         value={language}
                         onChange={(_event, value: Language | null) => value !== null && setLanguage(value)}
                     >
-                        <ToggleButton value="en">English</ToggleButton>
-                        <ToggleButton value="fr">Français</ToggleButton>
+                        {(["en", "fr"] as Language[]).map((value) => (
+                            <ToggleButton
+                                key={value}
+                                value={value}
+                                sx={{
+                                    borderColor: "primary.main",
+                                    color: "primary.main",
+                                    "&.Mui-selected, &.Mui-selected:hover": { bgcolor: "primary.main", color: "primary.contrastText" },
+                                }}
+                            >
+                                {value === "en" ? "English" : "Français"}
+                            </ToggleButton>
+                        ))}
                     </ToggleButtonGroup>
                 </Box>
                 <ListItemButton onClick={handleLogout}>

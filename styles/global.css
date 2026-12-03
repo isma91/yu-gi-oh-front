@@ -21,3 +21,12 @@ body,
         box-shadow: 0 0 15px rgba(0, 0, 0, 0.5);
     }
 }
+
+.shadow-realm-card .card-picture {
+    transition: transform 0.5s ease-in-out, box-shadow 0.5s ease-in-out;
+}
+
+.shadow-realm-card:hover .card-picture {
+    transform: scale(1.2);
+    box-shadow: 0 0 15px black;
+}
