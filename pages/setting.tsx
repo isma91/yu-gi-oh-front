@@ -1,245 +1,148 @@
-import { useState, useEffect, useContext, useCallback } from "react";
-import { StoreContext } from "@app/lib/state-provider";
-import { enqueueSnackbar } from "notistack";
-import useEnhancedMediaQuery from "@app/hooks/useEnhanceMediaQuery";
-import { Grid, Typography, useTheme } from "@mui/material";
-import DashboardHome from "@components/dashboard/Home";
-import Collapse from "@components/display/Collapse";
-import EditPasswordForm from "@form/user/edit-password";
-import EditUsernameForm from "@form/user/edit-username";
-import UserGetAllUserTokenRequest from "@api/User/Auth/GetAllUserToken";
-import { UserGetAllUserTokenType } from "@app/types/entity/User";
-import { GetFormat } from "@utils/Date";
-import { TableContentType, TableContentTypeType, TableHeaderType } from "@app/types/Table";
-import Table from "@components/display/Table";
-import Button from "@components/field/Button";
-import Dialog from "@components/display/Dialog";
-import MapIcon from "@mui/icons-material/Map";
-import DeleteIcon from "@mui/icons-material/Delete";
-import dynamic from "next/dynamic";
-import UserRevokeTokenRequest from "@api/User/Auth/RevokeToken";
+import React, { useState } from "react";
+import { Box, Grid, Paper, TextField, Typography } from "@mui/material";
+import { useSnackbar } from "notistack";
+import { UserApi } from "@/api";
+import useRequest from "@/lib/useRequest";
+import { useAuth } from "@/lib/providers";
+import PageTitle from "@/components/common/PageTitle";
+import Loading from "@/components/common/Loading";
+import LoadingButton from "@/components/common/LoadingButton";
+import ConfirmDialog from "@/components/common/ConfirmDialog";
+import SessionTable from "@/components/user/SessionTable";
+import { UserToken } from "@/types/user";
 
-type SettingGeoipLocationType = UserGetAllUserTokenType["geoip"] & {
-    address: UserGetAllUserTokenType["address"];
-};
+function UsernameForm() {
+    const { session, updateUsername } = useAuth();
+    const { enqueueSnackbar } = useSnackbar();
+    const [username, setUsername] = useState(session?.username ?? "");
+    const [loading, setLoading] = useState(false);
 
-export default function SettingPage() {
-    const LeafletMap = dynamic(() => import("@components/display/Leaflet"), { ssr: false });
-    const { state: globalState } = useContext(StoreContext);
-    const Theme = useTheme();
-    const enhanceMediaQuery = useEnhancedMediaQuery(Theme.breakpoints.up("md"));
-    const [openMap, setOpenMap] = useState<boolean>(false);
-    const [geoipLocation, setGeoipLocation] = useState<SettingGeoipLocationType | null>(null);
-    const [loading, setLoading] = useState<boolean>(true);
-    const [skip, setSkip] = useState<boolean>(false);
-    const [userToken, setUserToken] = useState<Array<TableContentType[]>>([]);
-    const [userTokenHeader, setUserTokenHeader] = useState<TableHeaderType[]>([]);
-    const [userTokenToRevoke, setUserTokenToRevoke] = useState<number | null>(null);
-    const parseUniqueUserToken = useCallback((data: UserGetAllUserTokenType): TableContentType[] => {
-        let { id, nbUsage, ip, mostPreciseIp, address, geoip, expiratedAt, createdAt } = data;
-        if (ip === null) {
-            ip = "Cannot find Ip address";
-        }
-        if (mostPreciseIp === null) {
-            mostPreciseIp = "Cannot find a precise Ip address";
-        }
-        const disableMapButton = geoip === null;
-        let userTokenGeoip: SettingGeoipLocationType | null = null;
-        if (geoip !== null) {
-            userTokenGeoip = {
-                ...geoip,
-                address: address,
-            };
-        }
-        return [
-            {
-                field: "id",
-                value: id,
-            },
-            {
-                field: "ip",
-                value: ip,
-            },
-            {
-                field: "mostPreciseIp",
-                value: mostPreciseIp,
-            },
-            {
-                field: "nbUsage",
-                value: nbUsage,
-            },
-            {
-                field: "expiratedAt",
-                value: GetFormat(expiratedAt),
-            },
-            {
-                field: "createdAt",
-                value: GetFormat(createdAt),
-            },
-            {
-                field: "map",
-                type: TableContentTypeType.ACTION,
-                value: (
-                    <Button
-                        loading={false}
-                        fullWidth={false}
-                        icon={<MapIcon />}
-                        disabled={disableMapButton}
-                        onClick={() => handleMap(userTokenGeoip)}
-                    >
-                        {geoip === null ? "No geo ip info" : "display map for location"}
-                    </Button>
-                ),
-            },
-            {
-                field: "revokeToken",
-                type: TableContentTypeType.ACTION,
-                value: (
-                    <Dialog
-                        name={`revole-token-${id}`}
-                        title="Revoke Token"
-                        elementTrigger={
-                            <Button color="error" loading={false} fullWidth={false} icon={<DeleteIcon color="error" />}>
-                                Revoke Token
-                            </Button>
-                        }
-                        confirm
-                        confirmYes={() => setUserTokenToRevoke(id)}
-                    >
-                        {`If it's your current token you will be disconnected`}
-                    </Dialog>
-                ),
-            },
-        ];
-    }, []);
-    const parseUserToken = useCallback(
-        (data: UserGetAllUserTokenType[]): Array<TableContentType[]> => {
-            let newUserToken: Array<TableContentType[]> = [];
-            for (let i = 0; i < data.length; i++) {
-                const el = data[i];
-                newUserToken.push(parseUniqueUserToken(el));
-            }
-            return newUserToken;
-        },
-        [parseUniqueUserToken]
-    );
-    const findIndexElementInTable = useCallback(
-        (fieldName: string, fieldValue: string | number): number | null => {
-            let index = null;
-            loop1: for (let i = 0; i < userToken.length; i++) {
-                const el = userToken[i];
-                for (let j = 0; j < el.length; j++) {
-                    const el2 = el[j];
-                    if (el2.field === fieldName && el2.value === fieldValue) {
-                        index = i;
-                        break loop1;
-                    }
-                }
-            }
-            return index;
-        },
-        [userToken]
-    );
-
-    useEffect(() => {
-        if (globalState.user !== null && skip === false && enhanceMediaQuery.loading === false) {
-            UserGetAllUserTokenRequest()
-                .then((res) => {
-                    setUserToken(parseUserToken(res.data.userToken));
-                    let header: TableHeaderType[] = [
-                        { name: "Usage", field: "nbUsage" },
-                        { name: "Expiration date", field: "expiratedAt" },
-                        { name: "Map", field: "map" },
-                        { name: "Revoke Token", field: "revokeToken" },
-                    ];
-                    if (enhanceMediaQuery.value === true) {
-                        header = [
-                            { name: "Ip", field: "ip" },
-                            { name: "Most precise Ip", field: "mostPreciseIp" },
-                            { name: "Usage", field: "nbUsage" },
-                            { name: "Expiration date", field: "expiratedAt" },
-                            { name: "Creation date", field: "createdAt" },
-                            { name: "Map", field: "map" },
-                            { name: "Revoke Token", field: "revokeToken" },
-                        ];
-                    }
-                    setUserTokenHeader(header);
-                })
-                .catch((err) => enqueueSnackbar(err, { variant: "error" }))
-                .finally(() => {
-                    setLoading(false);
-                    setSkip(true);
-                });
-        }
-    }, [globalState, skip, enhanceMediaQuery, parseUserToken]);
-
-    useEffect(() => {
-        if (userTokenToRevoke !== null) {
-            setLoading(true);
-            UserRevokeTokenRequest(userTokenToRevoke)
-                .then((res) => {
-                    enqueueSnackbar(res.success, { variant: "success" });
-                    const index = findIndexElementInTable("id", userTokenToRevoke);
-                    if (index !== null) {
-                        setUserToken((prevState) => {
-                            let newUserToken = [...prevState];
-                            newUserToken.splice(index, 1);
-                            return newUserToken;
-                        });
-                    }
-                })
-                .catch((err) => enqueueSnackbar(err, { variant: "error" }))
-                .finally(() => {
-                    setLoading(false);
-                    setUserTokenToRevoke(null);
-                });
-        }
-    }, [userTokenToRevoke, findIndexElementInTable]);
-
-    const handleMap = (geoip: SettingGeoipLocationType | null) => {
-        if (geoip !== null) {
-            setGeoipLocation(geoip);
-            setOpenMap(true);
-        }
+    const submit = (event: React.FormEvent) => {
+        event.preventDefault();
+        const newUsername = username.trim();
+        setLoading(true);
+        UserApi.editUsername(newUsername)
+            .then(() => {
+                updateUsername(newUsername);
+                enqueueSnackbar("Username updated.", { variant: "success" });
+            })
+            .catch((error: Error) => enqueueSnackbar(error.message, { variant: "error" }))
+            .finally(() => setLoading(false));
     };
 
     return (
-        <DashboardHome active={5} title="Setting Page">
-            <Grid item xs={12} container spacing={2} sx={{ marginTop: (theme) => theme.spacing(2) }}>
-                <Grid item xs={12} sx={{ textAlign: "center" }}>
-                    <Collapse triggerElement={<Typography component="span">Change your Password</Typography>}>
-                        <Grid item xs={12} container spacing={2} justifyContent="center">
-                            <EditPasswordForm />
-                        </Grid>
-                    </Collapse>
+        <Paper variant="outlined" component="form" onSubmit={submit} sx={{ p: 2, height: "100%" }}>
+            <Typography variant="h6" gutterBottom>
+                Username
+            </Typography>
+            <TextField fullWidth required size="small" label="Username" value={username} onChange={(event) => setUsername(event.target.value)} />
+            <LoadingButton type="submit" variant="contained" loading={loading} sx={{ mt: 2 }} disabled={username.trim() === "" || username.trim() === session?.username}>
+                Change my username
+            </LoadingButton>
+        </Paper>
+    );
+}
+
+function PasswordForm({ onChanged }: { onChanged: () => void }) {
+    const { enqueueSnackbar } = useSnackbar();
+    const [values, setValues] = useState({ currentPassword: "", password: "", confirmPassword: "" });
+    const [loading, setLoading] = useState(false);
+    const mismatch = values.confirmPassword !== "" && values.password !== values.confirmPassword;
+
+    const submit = (event: React.FormEvent) => {
+        event.preventDefault();
+        setLoading(true);
+        UserApi.editPassword(values)
+            .then(() => {
+                enqueueSnackbar("Password changed, your other sessions are logged out.", { variant: "success" });
+                setValues({ currentPassword: "", password: "", confirmPassword: "" });
+                onChanged();
+            })
+            .catch((error: Error) => enqueueSnackbar(error.message, { variant: "error" }))
+            .finally(() => setLoading(false));
+    };
+
+    const field = (name: keyof typeof values, label: string, autoComplete: string) => (
+        <TextField
+            fullWidth
+            required
+            size="small"
+            type="password"
+            label={label}
+            autoComplete={autoComplete}
+            value={values[name]}
+            error={name === "confirmPassword" && mismatch}
+            helperText={name === "confirmPassword" && mismatch ? "The passwords are different." : undefined}
+            onChange={(event) => setValues({ ...values, [name]: event.target.value })}
+            sx={{ mb: 2 }}
+        />
+    );
+
+    return (
+        <Paper variant="outlined" component="form" onSubmit={submit} sx={{ p: 2, height: "100%" }}>
+            <Typography variant="h6" gutterBottom>
+                Password
+            </Typography>
+            {field("currentPassword", "Current password", "current-password")}
+            {field("password", "New password", "new-password")}
+            {field("confirmPassword", "Confirm the new password", "new-password")}
+            <LoadingButton type="submit" variant="contained" loading={loading} disabled={mismatch}>
+                Change my password
+            </LoadingButton>
+        </Paper>
+    );
+}
+
+export default function SettingPage() {
+    const { enqueueSnackbar } = useSnackbar();
+    const sessions = useRequest("sessions", UserApi.sessions);
+    const [toRevoke, setToRevoke] = useState<UserToken | null>(null);
+    const [revoking, setRevoking] = useState(false);
+
+    const revoke = () => {
+        if (toRevoke === null) {
+            return;
+        }
+        setRevoking(true);
+        UserApi.revokeSession(toRevoke.id)
+            .then(() => {
+                enqueueSnackbar("Session revoked.", { variant: "success" });
+                sessions.reload();
+            })
+            .catch((error: Error) => enqueueSnackbar(error.message, { variant: "error" }))
+            .finally(() => {
+                setRevoking(false);
+                setToRevoke(null);
+            });
+    };
+
+    return (
+        <>
+            <PageTitle title="Setting" />
+            <Grid container spacing={2}>
+                <Grid item xs={12} md={6}>
+                    <UsernameForm />
                 </Grid>
-                <Grid item xs={12} sx={{ textAlign: "center" }}>
-                    <Collapse triggerElement={<Typography component="span">Change your Username</Typography>}>
-                        <Grid item xs={12} container spacing={2} justifyContent="center">
-                            <EditUsernameForm />
-                        </Grid>
-                    </Collapse>
+                <Grid item xs={12} md={6}>
+                    <PasswordForm onChanged={sessions.reload} />
                 </Grid>
-                <Dialog fullWidth={true} name="user-info-map" openState={[openMap, setOpenMap]} elementTrigger="" title="">
-                    {geoipLocation !== null ? (
-                        <LeafletMap
-                            lattitude={geoipLocation.latitude}
-                            longitude={geoipLocation.longitude}
-                            radius={geoipLocation.accuracy_radius}
-                            popupText={geoipLocation.address}
-                        />
-                    ) : (
-                        <Typography component="p">No GeoIp location is given</Typography>
-                    )}
-                </Dialog>
-                <Grid item xs={12} sx={{ textAlign: "center" }}>
-                    <Collapse triggerElement={<Typography component="span">List of available token</Typography>}>
-                        <Grid item xs={12} container spacing={2} justifyContent="center">
-                            <Table name="user" header={userTokenHeader} loading={loading} content={userToken} />
-                        </Grid>
-                    </Collapse>
+                <Grid item xs={12}>
+                    <Typography variant="h6" gutterBottom>
+                        My sessions
+                    </Typography>
+                    <Box>{sessions.loading ? <Loading /> : <SessionTable sessions={sessions.data ?? []} onRevoke={setToRevoke} />}</Box>
                 </Grid>
             </Grid>
-        </DashboardHome>
+            <ConfirmDialog
+                open={toRevoke !== null}
+                title="Revoke this session?"
+                text="The device using it will be logged out. If it is this browser, you will be logged out too."
+                confirmLabel="Revoke"
+                danger
+                loading={revoking}
+                onConfirm={revoke}
+                onClose={() => setToRevoke(null)}
+            />
+        </>
     );
 }
